@@ -25,12 +25,12 @@ import {
   ArrowDownOnSquareIcon,
   ArrowPathIcon,
   ArrowUturnLeftIcon,
-  PencilIcon,
   PlusIcon,
 } from '@heroicons/react/24/solid';
 import { DiscoverSliderType } from '@server/constants/discover';
 import type DiscoverSlider from '@server/entity/DiscoverSlider';
 import axios from 'axios';
+import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
@@ -55,6 +55,7 @@ const messages = defineMessages('components.Discover', {
 
 const Discover = () => {
   const intl = useIntl();
+  const router = useRouter();
   const { hasPermission } = useUser();
   const { addToast } = useToasts();
   const {
@@ -72,6 +73,16 @@ const Discover = () => {
       setSliders(discoverData);
     }
   }, [discoverData, isEditing]);
+
+  useEffect(() => {
+    if (
+      router.query.layoutEditor === 'true' &&
+      hasPermission(Permission.MANAGE_DISCOVER)
+    ) {
+      setIsEditing(true);
+      router.replace('/', undefined, { shallow: true });
+    }
+  }, [hasPermission, router]);
 
   const hasChanged = () => !Object.is(discoverData, sliders);
 
@@ -131,7 +142,7 @@ const Discover = () => {
       <PageTitle title={intl.formatMessage(messages.discover)} />
       {hasPermission(Permission.MANAGE_DISCOVER) && (
         <>
-          {isEditing && (
+          {isEditing && hasPermission(Permission.ADMIN) && (
             <div className="my-6 rounded-lg bg-gray-800">
               <div className="flex items-center space-x-2 rounded-t-lg border-l border-r border-t border-gray-800 bg-gray-900 p-4 text-lg font-semibold text-gray-400">
                 <PlusIcon className="w-6" />
@@ -152,24 +163,6 @@ const Discover = () => {
               </div>
             </div>
           )}
-          <Transition
-            show={!isEditing}
-            enter="transition-opacity duration-300"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="transition-opacity duration-300"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-            className="absolute-bottom-shift fixed right-6 z-50 flex items-center sm:bottom-8"
-          >
-            <button
-              onClick={() => setIsEditing(true)}
-              data-testid="discover-start-editing"
-              className="h-12 w-12 rounded-full border-2 border-gray-600 bg-gray-700/90 p-3 text-gray-400 shadow transition-all hover:bg-gray-700"
-            >
-              <PencilIcon className="h-full w-full" />
-            </button>
-          </Transition>
           <Transition
             show={isEditing}
             enter="transition duration-300"

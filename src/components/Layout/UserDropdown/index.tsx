@@ -20,6 +20,7 @@ import {
   ArrowDownTrayIcon,
   ArrowRightOnRectangleIcon,
   ClockIcon,
+  Squares2X2Icon,
 } from '@heroicons/react/24/outline';
 import { CogIcon, UserIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
@@ -34,6 +35,7 @@ const messages = defineMessages('components.Layout.UserDropdown', {
   settings: 'Settings',
   requests: 'Requests',
   installBladePlex: 'Install BladePlex',
+  layoutEditor: 'Layout Editor',
   signout: 'Sign Out',
 });
 
@@ -202,6 +204,24 @@ const UserDropdown = ({ onInstallPwa, pwaInstallMode }: UserDropdownProps) => {
                   </ForwardedLink>
                 )}
               </Menu.Item>
+              {hasPermission(Permission.MANAGE_DISCOVER) && (
+                <Menu.Item>
+                  {({ active }) => (
+                    <ForwardedLink
+                      href="/?layoutEditor=true"
+                      className={`flex items-center rounded px-4 py-2 text-sm font-medium text-gray-200 transition duration-150 ease-in-out ${
+                        active
+                          ? 'bg-gradient-to-br from-indigo-600 to-purple-600 text-white'
+                          : ''
+                      }`}
+                      data-testid="user-menu-layout-editor"
+                    >
+                      <Squares2X2Icon className="mr-2 inline h-5 w-5" />
+                      <span>{intl.formatMessage(messages.layoutEditor)}</span>
+                    </ForwardedLink>
+                  )}
+                </Menu.Item>
+              )}
               {pwaInstallMode !== 'unavailable' && (
                 <Menu.Item>
                   {({ active }) => (
