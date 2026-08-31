@@ -18,6 +18,7 @@ import { mapNetwork } from '@server/models/Tv';
 import { mapWatchProviderDetails } from '@server/models/common';
 import overrideRuleRoutes from '@server/routes/overrideRule';
 import settingsRoutes from '@server/routes/settings';
+import discoverSettingRoutes from '@server/routes/settings/discover';
 import watchlistRoutes from '@server/routes/watchlist';
 import {
   appDataPath,
@@ -156,6 +157,11 @@ router.get(
       });
     }
   }
+);
+router.use(
+  '/settings/discover',
+  isAuthenticated(Permission.MANAGE_DISCOVER),
+  discoverSettingRoutes
 );
 router.use('/settings', isAuthenticated(Permission.ADMIN), settingsRoutes);
 router.use('/search', isAuthenticated(), searchRoutes);

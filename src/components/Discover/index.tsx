@@ -129,7 +129,7 @@ const Discover = () => {
   return (
     <>
       <PageTitle title={intl.formatMessage(messages.discover)} />
-      {hasPermission(Permission.ADMIN) && (
+      {hasPermission(Permission.MANAGE_DISCOVER) && (
         <>
           {isEditing && (
             <div className="my-6 rounded-lg bg-gray-800">
