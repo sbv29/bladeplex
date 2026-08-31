@@ -87,7 +87,7 @@ export const messages = defineMessages('components.PermissionEdit', {
     'Grant permission to view blocklisted media.',
   managediscover: 'Customize Discover Layout',
   managediscoverDescription:
-    'Grant permission to change the shared Discover page layout by reordering, showing, hiding, creating, editing, and removing sliders.',
+    'Grant permission to change their personal Discover page layout by reordering, showing, hiding, creating, editing, and removing sliders.',
 });
 
 interface PermissionEditProps {

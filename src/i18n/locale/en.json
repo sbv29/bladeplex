@@ -492,7 +492,7 @@
   "components.PermissionEdit.manageblocklist": "Manage Blocklist",
   "components.PermissionEdit.manageblocklistDescription": "Grant permission to manage blocklisted media.",
   "components.PermissionEdit.managediscover": "Customize Discover Layout",
-  "components.PermissionEdit.managediscoverDescription": "Grant permission to change the shared Discover page layout by reordering, showing, hiding, creating, editing, and removing sliders.",
+  "components.PermissionEdit.managediscoverDescription": "Grant permission to change their personal Discover page layout by reordering, showing, hiding, creating, editing, and removing sliders.",
   "components.PermissionEdit.manageissues": "Manage Issues",
   "components.PermissionEdit.manageissuesDescription": "Grant permission to manage media issues.",
   "components.PermissionEdit.managerequests": "Manage Requests",

@@ -5,11 +5,10 @@ import type {
   TmdbMovieResult,
   TmdbTvResult,
 } from '@server/api/themoviedb/interfaces';
-import { getRepository } from '@server/datasource';
-import DiscoverSlider from '@server/entity/DiscoverSlider';
 import type { StatusResponse } from '@server/interfaces/api/settingsInterfaces';
 import { Permission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
+import { getDiscoverLayout } from '@server/lib/userDiscoverSliders';
 import logger from '@server/logger';
 import { checkUser, isAuthenticated } from '@server/middleware/auth';
 import deprecatedRoute from '@server/middleware/deprecation';
@@ -126,12 +125,12 @@ router.get('/settings/public', async (req, res) => {
     return res.status(200).json(settings.fullPublicSettings);
   }
 });
-router.get('/settings/discover', isAuthenticated(), async (_req, res) => {
-  const sliderRepository = getRepository(DiscoverSlider);
+router.get('/settings/discover', isAuthenticated(), async (req, res, next) => {
+  if (!req.user) {
+    return next({ status: 400, message: 'User missing from request.' });
+  }
 
-  const sliders = await sliderRepository.find({ order: { order: 'ASC' } });
-
-  return res.json(sliders);
+  return res.json(await getDiscoverLayout(req.user.id));
 });
 router.get(
   '/settings/notifications/pushover/sounds',

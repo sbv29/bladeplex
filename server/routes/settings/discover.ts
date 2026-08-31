@@ -1,62 +1,60 @@
-import { getRepository } from '@server/datasource';
-import DiscoverSlider from '@server/entity/DiscoverSlider';
-import { bootstrapCustomListSliders } from '@server/lib/customLists';
+import dataSource from '@server/datasource';
+import UserDiscoverSlider from '@server/entity/UserDiscoverSlider';
+import {
+  ensureUserDiscoverLayout,
+  findUserSlider,
+} from '@server/lib/userDiscoverSliders';
 import logger from '@server/logger';
 import { Router } from 'express';
 
 const discoverSettingRoutes = Router();
 
 discoverSettingRoutes.post('/', async (req, res) => {
-  const sliderRepository = getRepository(DiscoverSlider);
+  const sliders = req.body as UserDiscoverSlider[];
 
-  const sliders = req.body as DiscoverSlider[];
-
-  if (!Array.isArray(sliders)) {
+  if (!req.user || !Array.isArray(sliders)) {
     return res.status(400).json({ message: 'Invalid request body.' });
   }
 
-  for (let x = 0; x < sliders.length; x++) {
-    const slider = sliders[x];
-    const existingSlider = await sliderRepository.findOne({
-      where: {
-        id: slider.id,
-      },
-    });
+  await dataSource.transaction(async (manager) => {
+    const { repository, existed } = await ensureUserDiscoverLayout(
+      req.user!.id,
+      manager
+    );
 
-    if (existingSlider && slider.id) {
-      existingSlider.enabled = slider.enabled;
-      existingSlider.order = x;
+    for (let x = 0; x < sliders.length; x++) {
+      const slider = sliders[x];
+      const existingSlider = slider.id
+        ? await findUserSlider(repository, req.user!.id, slider.id, existed)
+        : null;
 
-      // Only allow changes to the following when the slider is not built in
-      if (!existingSlider.isBuiltIn) {
-        existingSlider.title = slider.title;
-        existingSlider.data = slider.data;
-        existingSlider.type = slider.type;
+      if (existingSlider) {
+        existingSlider.enabled = slider.enabled;
+        existingSlider.order = x;
+
+        if (!existingSlider.isBuiltIn) {
+          existingSlider.title = slider.title;
+          existingSlider.data = slider.data;
+          existingSlider.type = slider.type;
+        }
+
+        await repository.save(existingSlider);
       }
-
-      await sliderRepository.save(existingSlider);
-    } else {
-      const newSlider = new DiscoverSlider({
-        isBuiltIn: false,
-        data: slider.data,
-        title: slider.title,
-        enabled: slider.enabled,
-        order: x,
-        type: slider.type,
-      });
-      await sliderRepository.save(newSlider);
     }
-  }
+  });
 
   return res.json(sliders);
 });
 
 discoverSettingRoutes.post('/add', async (req, res) => {
-  const sliderRepository = getRepository(DiscoverSlider);
+  if (!req.user) {
+    return res.status(400).json({ message: 'User missing from request.' });
+  }
 
-  const slider = req.body as DiscoverSlider;
-
-  const newSlider = new DiscoverSlider({
+  const slider = req.body as UserDiscoverSlider;
+  const { repository } = await ensureUserDiscoverLayout(req.user.id);
+  const newSlider = new UserDiscoverSlider({
+    userId: req.user.id,
     isBuiltIn: false,
     data: slider.data,
     title: slider.title,
@@ -64,41 +62,48 @@ discoverSettingRoutes.post('/add', async (req, res) => {
     order: -1,
     type: slider.type,
   });
-  await sliderRepository.save(newSlider);
+  await repository.save(newSlider);
 
   return res.json(newSlider);
 });
 
-discoverSettingRoutes.get('/reset', async (_req, res) => {
-  const sliderRepository = getRepository(DiscoverSlider);
+discoverSettingRoutes.get('/reset', async (req, res) => {
+  if (!req.user) {
+    return res.status(400).json({ message: 'User missing from request.' });
+  }
 
-  await sliderRepository.clear();
-  await DiscoverSlider.bootstrapSliders();
-  await bootstrapCustomListSliders();
+  await dataSource
+    .getRepository(UserDiscoverSlider)
+    .delete({ userId: req.user.id });
 
   return res.status(204).send();
 });
 
 discoverSettingRoutes.put('/:sliderId', async (req, res, next) => {
-  const sliderRepository = getRepository(DiscoverSlider);
+  if (!req.user) {
+    return res.status(400).json({ message: 'User missing from request.' });
+  }
 
-  const slider = req.body as DiscoverSlider;
+  const slider = req.body as UserDiscoverSlider;
 
   try {
-    const existingSlider = await sliderRepository.findOneOrFail({
-      where: {
-        id: Number(req.params.sliderId),
-      },
-    });
+    const { repository, existed } = await ensureUserDiscoverLayout(req.user.id);
+    const existingSlider = await findUserSlider(
+      repository,
+      req.user.id,
+      Number(req.params.sliderId),
+      existed
+    );
 
-    // Only allow changes to the following when the slider is not built in
-    if (!existingSlider.isBuiltIn) {
+    if (!existingSlider || existingSlider.isBuiltIn) {
+      throw new Error('Slider not found or cannot be updated.');
+    } else {
       existingSlider.title = slider.title;
       existingSlider.data = slider.data;
       existingSlider.type = slider.type;
     }
 
-    await sliderRepository.save(existingSlider);
+    await repository.save(existingSlider);
 
     return res.status(200).json(existingSlider);
   } catch (e) {
@@ -111,14 +116,24 @@ discoverSettingRoutes.put('/:sliderId', async (req, res, next) => {
 });
 
 discoverSettingRoutes.delete('/:sliderId', async (req, res, next) => {
-  const sliderRepository = getRepository(DiscoverSlider);
+  if (!req.user) {
+    return res.status(400).json({ message: 'User missing from request.' });
+  }
 
   try {
-    const slider = await sliderRepository.findOneOrFail({
-      where: { id: Number(req.params.sliderId), isBuiltIn: false },
-    });
+    const { repository, existed } = await ensureUserDiscoverLayout(req.user.id);
+    const slider = await findUserSlider(
+      repository,
+      req.user.id,
+      Number(req.params.sliderId),
+      existed
+    );
 
-    await sliderRepository.remove(slider);
+    if (!slider || slider.isBuiltIn) {
+      throw new Error('Slider not found or cannot be deleted.');
+    }
+
+    await repository.remove(slider);
 
     return res.status(204).send();
   } catch (e) {
